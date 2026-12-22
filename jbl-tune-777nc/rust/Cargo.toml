@@ -1,0 +1,21 @@
+[package]
+name = "tunecore"
+version = "0.1.0"
+edition = "2021"
+description = "Lokaler Profil- und Analyse-Kern für TuneDeck (JBL Tune 777NC, Firmware 1.5.0)"
+publish = false
+
+[lib]
+name = "tunecore"
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
