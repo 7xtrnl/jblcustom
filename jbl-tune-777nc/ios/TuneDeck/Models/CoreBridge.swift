@@ -1,5 +1,10 @@
 import Foundation
 
+private struct CoreFailure: Decodable {
+    var ok: Bool
+    var error: String?
+}
+
 enum CoreError: LocalizedError {
     case message(String)
 
@@ -32,11 +37,7 @@ final class CoreBridge {
         guard let data = json.data(using: .utf8) else {
             throw CoreError.message("Ungültige Antwort des Kerns.")
         }
-        struct Failure: Decodable {
-            var ok: Bool
-            var error: String?
-        }
-        if let failure = try? JSONDecoder().decode(Failure.self, from: data), !failure.ok {
+        if let failure = try? JSONDecoder().decode(CoreFailure.self, from: data), !failure.ok {
             throw CoreError.message(failure.error ?? "Unbekannter Fehler im Kern.")
         }
         do {
