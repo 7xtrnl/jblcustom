@@ -1,0 +1,64 @@
+name: Build unsigned IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Find project folder
+        run: |
+          if [ -f "jbl-tune-777nc/rust/Cargo.toml" ]; then
+            echo "PROJECT_DIR=jbl-tune-777nc" >> "$GITHUB_ENV"
+          else
+            echo "PROJECT_DIR=." >> "$GITHUB_ENV"
+          fi
+
+      - name: Show toolchain versions
+        run: |
+          sw_vers
+          xcodebuild -version
+          rustc --version
+          cargo --version
+
+      - name: Add iOS Rust target
+        run: rustup target add aarch64-apple-ios
+
+      - name: Test Rust core
+        run: cargo test --manifest-path "$PROJECT_DIR/rust/Cargo.toml"
+
+      - name: Build tunecore for iOS (device, release)
+        run: cargo build --release --target aarch64-apple-ios --manifest-path "$PROJECT_DIR/rust/Cargo.toml"
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: |
+          cd "$PROJECT_DIR/ios"
+          xcodegen generate
+
+      - name: Archive app (unsigned)
+        run: |
+          cd "$PROJECT_DIR/ios"
+          xcodebuild -project TuneDeck.xcodeproj -scheme TuneDeck -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/TuneDeck.xcarchive" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" archive
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$RUNNER_TEMP/TuneDeck.xcarchive/Products/Applications/TuneDeck.app" "$RUNNER_TEMP/ipa/Payload/"
+          cd "$RUNNER_TEMP/ipa"
+          zip -qry "$RUNNER_TEMP/TuneDeck-unsigned.ipa" Payload
+          ls -lh "$RUNNER_TEMP/TuneDeck-unsigned.ipa"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TuneDeck-unsigned-ipa
+          path: ${{ runner.temp }}/TuneDeck-unsigned.ipa
+          if-no-files-found: error
