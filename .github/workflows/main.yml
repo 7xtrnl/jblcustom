@@ -19,6 +19,26 @@ jobs:
             echo "PROJECT_DIR=." >> "$GITHUB_ENV"
           fi
 
+      - name: Flatten duplicate nested folders
+        run: |
+          # GitHub drag-and-drop can create nested folders like Views/Views.
+          # Move their files up (overwrite with the newer copy) and remove the nested folder.
+          for dir in "$PROJECT_DIR"/ios/TuneDeck/*/*; do
+            [ -d "$dir" ] || continue
+            parent="$(dirname "$dir")"
+            if [ "$(basename "$dir")" = "$(basename "$parent")" ]; then
+              echo "Flattening $dir into $parent"
+              cp -R "$dir"/. "$parent"/
+              rm -rf "$dir"
+            fi
+          done
+          dupes="$(find "$PROJECT_DIR/ios/TuneDeck" -name '*.swift' -exec basename {} ';' | sort | uniq -d)"
+          if [ -n "$dupes" ]; then
+            echo "Duplicate Swift file names found:"
+            echo "$dupes"
+            exit 1
+          fi
+
       - name: Show toolchain versions
         run: |
           sw_vers
